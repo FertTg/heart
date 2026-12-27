@@ -1,0 +1,382 @@
+TYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>heart.PROTOCOL</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    font-family: 'Courier New', Courier, monospace;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .terminal-line {
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+    margin-bottom: 8px;
+  }
+
+  .terminal-line.show { opacity: 1; }
+  #line-system { color: #ff4d7d; }
+  #line-status { color: #4dff88; }
+  #line-status .ready { text-shadow: 0 0 12px rgba(77,255,136,0.7); }
+
+  #open-btn {
+    margin-top: 22px;
+    padding: 14px 22px;
+    background: linear-gradient(180deg, #c2183c, #8c0f2a);
+    color: #fff;
+    border: 1px solid #ff4d7d;
+    border-radius: 4px;
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    font-family: inherit;
+    cursor: pointer;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+    box-shadow: 0 0 18px rgba(255, 77, 125, 0.35);
+  }
+
+  #open-btn.show { opacity: 1; transform: translateY(0); }
+  #open-btn:active { transform: scale(0.97); }
+
+  #hint {
+    margin-top: 12px;
+    font-size: 11px;
+    color: #777;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  #hint.show { opacity: 1; }
+
+  #heart-stage {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  #heart-stage.active { display: flex; }
+
+  #heart-wrap {
+    position: relative;
+    width: 94vmin;
+    height: 94vmin;
+    max-width: 620px;
+    max-height: 620px;
+  }
+
+  #heart {
+    position: absolute;
+    inset: 0;
+  }
+
+  .word {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-size: 8px;
+    line-height: 1;
+    color: #ff2e63;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    text-shadow: 0 0 5px rgba(255, 46, 99, 0.5);
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+
+  .word.show {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  #heart.pulse {
+    animation: heartPulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes heartPulse {
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255,46,99,0)); }
+    50% { transform: scale(1.03); filter: drop-shadow(0 0 22px rgba(255,46,99,0.4)); }
+  }
+
+  #status-bottom {
+    position: fixed;
+    bottom: 18px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 10px;
+    color: #555;
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+  #status-bottom.show { opacity: 1; }
+
+  #tap-hint {
+    position: fixed;
+    bottom: 44px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 10px;
+    color: #444;
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+  #tap-hint.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div class="terminal-line" id="line-system">[system] Initializing heart.PROTOCOL_v2.0...</div>
+  <div class="terminal-line" id="line-status">[status] <span class="ready">READY</span></div>
+  <button id="open-btn">🔒 СЕКРЕТНОЕ СООБЩЕНИЕ</button>
+  <div id="hint">(или просто нажми в любом месте)</div>
+</div>
+
+<div id="heart-stage">
+  <div id="heart-wrap">
+    <div id="heart"></div>
+  </div>
+</div>
+
+<div id="tap-hint">нажми на экран, чтобы повторить</div>
+<div id="status-bottom">heart.PROTOCOL_v2.0 · completed</div>
+
+<script>
+(function () {
+  const lineSystem = document.getElementById('line-system');
+  const lineStatus = document.getElementById('line-status');
+  const btn = document.getElementById('open-btn');
+  const hint = document.getElementById('hint');
+  const stage = document.getElementById('stage');
+  const heartStage = document.getElementById('heart-stage');
+  const heart = document.getElementById('heart');
+  const tapHint = document.getElementById('tap-hint');
+  const statusBottom = document.getElementById('status-bottom');
+
+  const WORDS = [
+    "I love you", "Je t'aime", "Ich liebe dich", "Ti amo",
+    "Te amo", "Eu te amo", "Я тебя люблю", "Я тебе кохаю",
+    "사랑해", "我爱你", "愛してる", "أحبك",
+    "मैं तुमसे प्यार करता हूँ", "ฉันรักเธอ", "Aku cinta kamu",
+    "Seny seviyorum", "Jag älskar dig", "Kocham cię",
+    "Ik hou van jou", "Anh yêu em", "Σ' αγαπώ",
+    "Miluji tě", "Volim te", "Szeretlek",
+    "Ndagukunda", "Mahal kita", "Nakupenda", "Szeretlek",
+    "Te iubesc", "Ljubim te", "Bună", "Tə səviyyə",
+    "Мин сине яратам", "Tę dua", "Es tevi mīlu",
+    "Aš tave myliu", "Ma armastan sind", "Jeg elsker deg",
+    "Szeretlek", "Aš tave myliu", "Es tevi mīlu"
+  ];
+
+  let timers = [];
+  let revealInterval = null;
+  let isRevealing = false;
+  let wordEls = [];
+
+  function clearAllTimers() {
+    timers.forEach(t => clearTimeout(t));
+    timers = [];
+    if (revealInterval) {
+      clearInterval(revealInterval);
+      revealInterval = null;
+    }
+  }
+
+  // граница сердца: <= 0 внутри
+  function insideHeart(nx, ny) {
+    const x = nx * 1.15;
+    const y = -ny * 1.15 + 0.08;
+    const a = x*x + y*y - 1;
+    return (a*a*a - x*x*y*y*y) <= 0;
+  }
+
+  function buildHeart() {
+    heart.innerHTML = '';
+    wordEls = [];
+
+    const W = heart.clientWidth || 360;
+    const H = heart.clientHeight || 360;
+    const cx = W / 2;
+    const cy = H / 2;
+
+    const baseFont = Math.max(6, Math.min(8.5, W / 58));
+    const rowStep = baseFont * 2.3;
+    const gapX = baseFont * 1.2;
+
+    const meas = document.createElement('span');
+    meas.style.cssText =
+      'position:absolute;visibility:hidden;white-space:nowrap;' +
+      'font-family:' + getComputedStyle(document.body).fontFamily + ';' +
+      'font-size:' + baseFont + 'px;line-height:1;';
+    document.body.appendChild(meas);
+
+    function measure(text) {
+      meas.textContent = text;
+      return meas.getBoundingClientRect().width;
+    }
+
+    const placed = [];
+
+    // построчно. для каждой строки сначала находим горизонтальный отрезок внутри сердца
+    for (let py = cy - H/2; py < cy + H/2; py += rowStep) {
+      // сканируем X с мелким шагом, собираем непрерывные отрезки внутри сердца
+      const intervals = [];
+      let start = null;
+      const stepScan = Math.max(1, baseFont * 0.5);
+
+      for (let px = cx - W/2; px <= cx + W/2; px += stepScan) {
+        const nx = (px - cx) / (W / 2.8);
+        const ny = (py - cy) / (H / 2.8);
+        const inside = insideHeart(nx, ny);
+
+        if (inside && start === null) start = px;
+        if (!inside && start !== null) {
+          intervals.push([start, px - stepScan]);
+          start = null;
+        }
+      }
+      if (start !== null) intervals.push([start, cx + W/2]);
+
+      // у сердца может быть два отрезка на строке (верхние доли) — раскладываем слова в каждом
+      intervals.forEach(([x0, x1]) => {
+        if (x1 - x0 < baseFont * 3) return; // слишком узкий отрезок
+        let cursor = x0 + gapX / 2;
+        const rowWords = [];
+
+        while (cursor < x1 - gapX / 2) {
+          const text = WORDS[(placed.length + rowWords.length) % WORDS.length];
+          const w = measure(text);
+          if (cursor + w > x1 - gapX / 2) break;
+          const midX = cursor + w / 2;
+          rowWords.push({ text, w, x: midX, y: py });
+          cursor += w + gapX;
+        }
+
+        rowWords.forEach(rw => {
+          placed.push({
+            text: rw.text,
+            x: rw.x,
+            y: rw.y,
+            dist: Math.hypot(rw.x - cx, rw.y - cy)
+          });
+        });
+      });
+    }
+
+    meas.remove();
+
+    placed.sort((a, b) => a.dist - b.dist);
+
+    placed.forEach(p => {
+      const el = document.createElement('div');
+      el.className = 'word';
+      el.textContent = p.text;
+      el.style.left = p.x + 'px';
+      el.style.top = p.y + 'px';
+      el.style.fontSize = baseFont.toFixed(1) + 'px';
+      heart.appendChild(el);
+      wordEls.push(el);
+    });
+  }
+
+  function revealWords() {
+    if (isRevealing) return;
+    isRevealing = true;
+
+    wordEls.forEach(w => w.classList.remove('show'));
+
+    let idx = 0;
+    const stepMs = 35;
+
+    revealInterval = setInterval(() => {
+      if (idx < wordEls.length) {
+        wordEls[idx].classList.add('show');
+        idx++;
+      } else {
+        clearInterval(revealInterval);
+        revealInterval = null;
+        isRevealing = false;
+
+        setTimeout(() => {
+          heart.classList.add('pulse');
+          tapHint.classList.add('show');
+          statusBottom.classList.add('show');
+        }, 500);
+      }
+    }, stepMs);
+  }
+
+  function startShow() {
+    clearAllTimers();
+    stage.style.display = 'none';
+    heartStage.classList.add('active');
+    heart.classList.remove('pulse');
+    tapHint.classList.remove('show');
+    statusBottom.classList.remove('show');
+
+    requestAnimationFrame(() => {
+      buildHeart();
+      setTimeout(revealWords, 300);
+    });
+  }
+
+  timers.push(setTimeout(() => lineSystem.classList.add('show'), 1000));
+  timers.push(setTimeout(() => lineStatus.classList.add('show'), 2000));
+  timers.push(setTimeout(() => {
+    btn.classList.add('show');
+    hint.classList.add('show');
+  }, 3000));
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    startShow();
+  });
+
+  document.addEventListener('click', function (e) {
+    if (heartStage.classList.contains('active')) {
+      startShow();
+      return;
+    }
+    if (!btn.classList.contains('show')) return;
+    if (e.target === btn) return;
+    startShow();
+  });
+
+  window.addEventListener('resize', function () {
+    if (heartStage.classList.contains('active')) {
+      const wasPulse = heart.classList.contains('pulse');
+      buildHeart();
+      wordEls.forEach(w => w.classList.add('show'));
+      if (wasPulse) heart.classList.add('pulse');
+    }
+  });
+})();
+</script>
+</body>
+</html>
